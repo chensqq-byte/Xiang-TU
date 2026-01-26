@@ -1,0 +1,67 @@
+step1: Run 
+python3 scan_propane_orca.py
+
+step2:Run  
+orca monomer.inp > monomer.out
+grep "FINAL SINGLE POINT ENERGY" monomer.out
+
+
+One important thing: the numbers you printed are absolute dimer energies EAB(R).
+To get an LJ-like interaction curve you must convert them to interaction energies:
+
+Eint(R)=EAB(R)-2EA
+
+where EA is the single-point energy of one propane monomer computed at the same method/basis.
+
+1) Compute the monomer energy once (same method/basis)
+
+Create monomer.inp in ~/orca_DFT:
+
+! wB97X-D4 def2-TZVP def2/J RIJCOSX TightSCF
+
+* xyz 0 1
+<PASTE YOUR 11-ATOM PROPANE XYZ HERE>
+*
+
+
+Run:
+
+orca monomer.inp > monomer.out
+grep "FINAL SINGLE POINT ENERGY" monomer.out
+
+
+Record that value as EA (in Hartree).
+
+2) Convert your results.csv to interaction energies (kJ/mol)
+
+Here’s a small Python postprocess script. Save as postprocess_int.py:
+
+import pandas as pd
+
+EH_TO_KJ_MOL = 2625.49962
+
+# Put your monomer energy here (Hartree):
+E_mono = -118.837000000000  # <-- replace with your monomer FINAL SINGLE POINT ENERGY
+
+df = pd.read_csv("orca_scan/results.csv")
+df["Eint_Eh"] = df["Final_Eh"] - 2.0 * E_mono
+df["Eint_kJmol"] = df["Eint_Eh"] * EH_TO_KJ_MOL
+
+# Shift so farthest distance ~0 (optional but helpful)
+df["Eint_kJmol_shift"] = df["Eint_kJmol"] - df["Eint_kJmol"].iloc[-1]
+
+print(df[["R_A", "Eint_kJmol_shift"]])
+df.to_csv("orca_scan/interaction_curve.csv", index=False)
+print("\nWrote orca_scan/interaction_curve.csv")
+
+
+Step3 Run:
+
+python3 postprocess_int.py
+
+
+Now you’ll have interaction energy vs distance in orca_scan/interaction_curve.csv.
+
+
+
+
